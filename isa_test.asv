@@ -1,0 +1,5 @@
+function [dT, dP, dDensity] = isa_test()
+% Z in meters, T 
+ISA_Troposphere = dictionary(["Z", "H", "T", "P", "density"], [288.15, 1.225, 101325, 0, -6.5*10^(-3), 1]);
+end
+

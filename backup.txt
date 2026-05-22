@@ -1,0 +1,79 @@
+clear, clc, close all
+
+% Test
+[M, q_bar] = getMach(250, 5000);
+disp(M);
+
+% Constants
+global R_e
+global R
+global g
+global gammaNonCompressible
+R_e = 6.371*10^6; % [m]
+R = 287.1; % in  J/(kg*K)
+g = 9.80665; % in m/s²
+gammaNonCompressible = 1.4;
+
+% Take TAS as kts and geodetic altitude Z in ft -> Return M and dynamic
+% pressure q_bar in Pascal
+function[Mach, q_bar] = getMach(TAS,Z)
+global R
+global gammaNonCompressible
+% Convert to SI
+TAS_SI = TAS*0.514444;
+Z_SI = Z*0.3048;
+
+H = convertToGeopotential(Z_SI);
+const = getReferenceConstantsForAltitude(H);
+T = getTemperature(const, H);
+
+a = sqrt(R*T*gammaNonCompressible);
+
+Mach = TAS_SI/a;
+density = getDensityNonCompressible(const, H);
+q_bar = 0.5*density*TAS_SI^2;
+end
+
+function[T] = getTemperature(const, H)
+T_R = const("temperature");
+gamma_R = const("gamma");
+H_R = const("H");
+
+T = T_R+gamma_R*(H-H_R);
+end
+
+
+function[density] = getDensityNonCompressible(const, H)
+global R
+global g
+gamma_R = const("gamma");
+density_R = const("density");
+T_R = const("temperature");
+H_R = const("H");
+
+exponent = -g/(R*gamma_R)-1;
+
+density = density_R*(1+(gamma_R/(T_R))*(H-H_R))^exponent;
+end
+
+% Convert geodetic altitude to geopotential altitude
+function[H] = convertToGeopotential(Z)
+global R_e
+H = (R_e*Z)/(R_e+Z);
+end
+
+% Get constants based on reference altitude (H in m!)
+function[const] = getReferenceConstantsForAltitude(H)
+H = H/1000;
+troposphere = dictionary(["temperature", "density", "pressure", "H", "gamma"], [288.15, 1.225, 101325, 0, -6.5*10^(-3)]);
+lower_stratosphere = dictionary(["temperature", "density", "pressure", "H", "gamma"], [216.65, 0.364, 22632, 11000, 0]);
+upper_stratosphere = dictionary(["temperature", "density", "pressure", "H", "gamma"], [216.65, 0.0888, 5474.88, 20000, 0.001]);
+
+if (-2 <= H) && (H <= 11)
+    const = troposphere;
+elseif (11 < H) && (H <= 20)
+    const = lower_stratosphere;
+else
+    const = upper_stratosphere;
+end
+end
